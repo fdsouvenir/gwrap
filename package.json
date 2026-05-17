@@ -7,6 +7,8 @@
   "scripts": {
     "compile": "tsc -p tsconfig.json",
     "start": "npm run compile && electron . --no-sandbox",
+    "start:sandboxed": "npm run compile && electron .",
+    "restart": "scripts/restart-desktop.sh",
     "build": "npm run compile && electron-builder --linux",
     "test": "vitest run"
   },

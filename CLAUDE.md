@@ -4,26 +4,31 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-gwrap-linux is an Electron desktop wrapper for Google Messages and Gmail on Linux. It runs Google web apps in dedicated BrowserWindow instances with system tray integration, native GNOME notifications, and multi-account Gmail support.
+gwrap is an Electron desktop wrapper for Google Messages, Gmail, and Calendar on Linux. It runs Google web apps in dedicated BrowserWindow instances with system tray integration, native notifications, and multi-account support.
 
 ## Commands
 
-- `npm start` — Run the app locally (uses `GTK_CSD=0 electron . --no-sandbox`)
+- `npm run compile` — Compile TypeScript into `build/`
+- `npm test` — Run Vitest unit tests
+- `npm start` — Run the app locally with `--no-sandbox`, matching this checkout's current Electron helper permissions
+- `npm run start:sandboxed` — Run without `--no-sandbox`; requires a root-owned mode `4755` Electron `chrome-sandbox` helper or compatible user namespace sandboxing
+- `npm run restart` — Terminate an existing checkout-launched instance and start fresh code
 - `npm run build` — Build distributable packages (deb, AppImage) via electron-builder
 
 ## Architecture
 
-**main.js** — Entry point. Manages app lifecycle, system tray menu, single-instance lock, and Gmail account CRUD (uses zenity dialogs for user input).
+**src/main/bootstrap.ts** — Entry point. Manages app lifecycle, system tray menu, single-instance lock, and account management.
 
-**lib/app-instance.js** — `AppInstance` class wraps a BrowserWindow for each Google service. Handles window creation, IPC-based notifications, external link filtering (internal URLs stay in-app, others open in default browser), and unread count tracking from page titles.
+**src/main/app-instance.ts** — `AppInstance` class wraps a BrowserWindow for each Google service. Handles window creation, IPC-based notifications, external link filtering, bounds persistence, recovery, and hide-to-tray close behavior.
 
-**lib/store.js** — JSON file store for Gmail accounts, persisted to `userData/gmail-accounts.json`. Must be required after `app.ready` since it depends on `app.getPath("userData")`.
+**src/main/store.ts** — JSON file store for accounts and window bounds, persisted under Electron `userData`. Instantiate it after `app.ready` since it depends on `app.getPath("userData")`.
 
-**lib/preload-common.js** — Preload script injected into all webviews. Replaces the web Notification API with IPC calls to main process so notifications go through Electron's native API (for GNOME integration). Uses `--app-id` additional argument to namespace IPC channels per instance.
+**src/preload/webview.ts** — Preload script injected into Google webviews. Replaces the web Notification API with IPC calls to the main process so notifications go through Electron's native API. Uses a `--target-id` additional argument to namespace IPC channels per instance.
 
 ### Key patterns
 
 - Each app instance gets its own Electron session partition (`persist:*`) for isolated cookies/storage
 - Window close is intercepted to hide-to-tray instead of quitting; actual quit requires `app.isQuitting` flag
 - User agent is stripped of Electron identifier to avoid Google blocking
-- `contextIsolation: false` is used so the preload can patch `window.Notification` directly
+- `contextIsolation: true` is used, with preload bridges exposing narrow IPC APIs
+- `npm start` may surface an already-running single instance; quit from tray or use `npm run restart` when validating fresh local changes
