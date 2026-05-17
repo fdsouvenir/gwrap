@@ -12,6 +12,7 @@ import type { TargetDescriptor } from "../shared/types";
 import { logger } from "./logger";
 import { RetryController } from "./retry";
 import { iconPath } from "./constants";
+import { installContextMenu } from "./context-menu";
 
 export interface AppInstanceEvents {
   onWindowClosed(targetId: string): void;
@@ -22,6 +23,8 @@ const RETRYABLE_ERROR_CODES = new Set([-2, -3, -6, -7, -21, -100, -101, -105, -1
 export class AppInstance {
   private window: BrowserWindow | null = null;
   private lastVisible = false;
+  private workspaceVisibilityTimer: NodeJS.Timeout | null = null;
+  private readonly notificationChannel: string;
   private readonly retryController: RetryController;
 
   constructor(
@@ -30,6 +33,7 @@ export class AppInstance {
     private readonly notifications: NativeNotifications,
     private readonly events: AppInstanceEvents
   ) {
+    this.notificationChannel = `web-notification:${this.descriptor.id}`;
     this.retryController = new RetryController(3, 1500, () => {
       logger.warn("retrying-window-load", { targetId: this.descriptor.id });
       this.recoverWindow();
@@ -53,19 +57,21 @@ export class AppInstance {
         partition: this.descriptor.partition,
         preload: path.join(__dirname, "..", "preload", "webview.js"),
         contextIsolation: true,
-        sandbox: false,
+        sandbox: true,
         nodeIntegration: false,
+        spellcheck: true,
         additionalArguments: [`--target-id=${this.descriptor.id}`],
       },
     };
 
     this.window = new BrowserWindow(options);
     this.window.setMenuBarVisibility(false);
-    void this.window.loadURL(this.descriptor.url, { userAgent: this.sanitizedUserAgent() });
+    installContextMenu(this.window, "page-first");
     this.configureWindowEvents();
     this.configureNavigation();
     this.configureNotifications();
     this.configurePermissions();
+    void this.window.loadURL(this.descriptor.url, { userAgent: this.sanitizedUserAgent() });
     return this.window;
   }
 
@@ -93,8 +99,8 @@ export class AppInstance {
       this.window.restore();
     }
 
+    this.promoteToCurrentWorkspace();
     this.window.show();
-    this.window.moveTop();
     this.window.focus();
     logger.info("window-surfaced", { targetId: this.descriptor.id, reason });
   }
@@ -105,6 +111,8 @@ export class AppInstance {
   }
 
   destroy(): void {
+    this.clearWorkspaceVisibilityTimer();
+    this.disposeNotificationHandler();
     if (this.window && !this.window.isDestroyed()) {
       this.window.destroy();
     }
@@ -178,6 +186,7 @@ export class AppInstance {
     });
 
     this.window.on("closed", () => {
+      this.disposeNotificationHandler();
       this.window = null;
       this.events.onWindowClosed(this.descriptor.id);
       logger.info("window-closed", { targetId: this.descriptor.id });
@@ -191,7 +200,7 @@ export class AppInstance {
 
     this.window.webContents.setWindowOpenHandler(({ url }) => {
       if (!this.isInternalUrl(url)) {
-        void shell.openExternal(url);
+        void this.openExternalUrl(url);
       }
       return { action: "deny" };
     });
@@ -199,7 +208,7 @@ export class AppInstance {
     this.window.webContents.on("will-navigate", (event, url) => {
       if (!this.isInternalUrl(url)) {
         event.preventDefault();
-        void shell.openExternal(url);
+        void this.openExternalUrl(url);
       }
     });
   }
@@ -215,15 +224,24 @@ export class AppInstance {
   }
 
   private configureNotifications(): void {
-    const channel = `web-notification:${this.descriptor.id}`;
-    ipcMain.removeHandler(channel);
-    ipcMain.handle(channel, (_event, payload) => {
+    this.disposeNotificationHandler();
+    ipcMain.handle(this.notificationChannel, (_event, payload) => {
       this.notifications.show(this.descriptor.id, this.descriptor.icon, payload);
     });
   }
 
   private isInternalUrl(url: string): boolean {
-    return this.descriptor.internalOrigins.some((origin) => url.startsWith(origin));
+    try {
+      const parsed = new URL(url);
+
+      if (this.isGoogleRedirectUrl(parsed)) {
+        return false;
+      }
+
+      return this.descriptor.internalOrigins.some((origin) => url.startsWith(origin));
+    } catch {
+      return false;
+    }
   }
 
   private sanitizedUserAgent(): string {
@@ -258,6 +276,7 @@ export class AppInstance {
   }
 
   private recreateWindow(initiallyVisible: boolean): void {
+    this.clearWorkspaceVisibilityTimer();
     if (this.window && !this.window.isDestroyed()) {
       this.window.removeAllListeners();
       this.window.destroy();
@@ -265,5 +284,65 @@ export class AppInstance {
 
     this.window = null;
     this.create(initiallyVisible);
+  }
+
+  private async openExternalUrl(url: string): Promise<void> {
+    const targetUrl = this.unwrapExternalUrl(url);
+    logger.info("open-external-url", { targetId: this.descriptor.id, url: targetUrl });
+
+    try {
+      await shell.openExternal(targetUrl);
+    } catch (error) {
+      logger.error("open-external-url-failed", {
+        targetId: this.descriptor.id,
+        url: targetUrl,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private unwrapExternalUrl(url: string): string {
+    try {
+      const parsed = new URL(url);
+      if (!this.isGoogleRedirectUrl(parsed)) {
+        return url;
+      }
+
+      const redirected = parsed.searchParams.get("q") ?? parsed.searchParams.get("url");
+      return redirected || url;
+    } catch {
+      return url;
+    }
+  }
+
+  private isGoogleRedirectUrl(url: URL): boolean {
+    return url.hostname === "www.google.com" && (url.pathname === "/url" || url.pathname === "/imgres");
+  }
+
+  private promoteToCurrentWorkspace(): void {
+    if (!this.window || process.platform !== "linux") {
+      return;
+    }
+
+    this.clearWorkspaceVisibilityTimer();
+    this.window.setVisibleOnAllWorkspaces(true);
+    this.workspaceVisibilityTimer = setTimeout(() => {
+      this.workspaceVisibilityTimer = null;
+      if (!this.window || this.window.isDestroyed()) {
+        return;
+      }
+      this.window.setVisibleOnAllWorkspaces(false);
+    }, 1200);
+  }
+
+  private clearWorkspaceVisibilityTimer(): void {
+    if (this.workspaceVisibilityTimer) {
+      clearTimeout(this.workspaceVisibilityTimer);
+      this.workspaceVisibilityTimer = null;
+    }
+  }
+
+  private disposeNotificationHandler(): void {
+    ipcMain.removeHandler(this.notificationChannel);
   }
 }

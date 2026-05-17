@@ -10,6 +10,11 @@ declare global {
   var __GWARP_QUITTING__: boolean | undefined;
 }
 
+if (process.platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland") {
+  app.commandLine.appendSwitch("enable-features", "UseOzonePlatform");
+  app.commandLine.appendSwitch("ozone-platform-hint", "auto");
+}
+
 app.setName(APP_NAME);
 (app as typeof app & { setDesktopName?: (name: string) => void }).setDesktopName?.(`${APP_NAME}.desktop`);
 app.setAppUserModelId(APP_ID);
