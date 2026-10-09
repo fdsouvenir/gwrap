@@ -1,0 +1,4 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; display: grid; min-height: 100vh; place-items: center; }
+main { max-width: 32rem; padding: 2rem; }
+button { font: inherit; padding: .7rem 1.2rem; cursor: pointer; }

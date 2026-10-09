@@ -5,8 +5,8 @@
   "author": "Frederic Souvenir <fred@fdsconsulting.com>",
   "main": "build/main/bootstrap.js",
   "scripts": {
-    "compile": "tsc -p tsconfig.json",
-    "start": "npm run compile && electron . --no-sandbox",
+    "compile": "rm -rf build && tsc -p tsconfig.json",
+    "start": "npm run compile && electron .",
     "start:sandboxed": "npm run compile && electron .",
     "restart": "scripts/restart-desktop.sh",
     "build": "npm run compile && electron-builder --linux",
@@ -16,7 +16,10 @@
     "appId": "com.gwrap.linux",
     "productName": "gwrap",
     "linux": {
-      "target": ["deb", "AppImage"],
+      "target": [
+        "deb",
+        "AppImage"
+      ],
       "category": "Network",
       "icon": "icons/google-g.png"
     },
@@ -28,9 +31,9 @@
     ]
   },
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^26.0.0",
+    "electron": "^44.7.0",
+    "electron-builder": "^26.15.3",
     "typescript": "^5.8.3",
-    "vitest": "^3.1.1"
+    "vitest": "^5.0.3"
   }
 }

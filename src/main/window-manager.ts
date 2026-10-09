@@ -1,7 +1,6 @@
 import { app } from "electron";
 import type { AppStore } from "./store";
 import { AppInstance } from "./app-instance";
-import { NativeNotifications, type NotificationRouter } from "./notifications";
 import { logger } from "./logger";
 import { calendarTarget, gmailTarget, messagesTarget } from "./constants";
 import type { Account, AppKind, TargetDescriptor } from "../shared/types";
@@ -10,16 +9,13 @@ export interface WindowManagerEvents {
   onTargetsChanged(): void;
 }
 
-export class WindowManager implements NotificationRouter {
+export class WindowManager {
   private readonly instances = new Map<string, AppInstance>();
-  private readonly notifications: NativeNotifications;
 
   constructor(
     private readonly store: AppStore,
     private readonly events: WindowManagerEvents
-  ) {
-    this.notifications = new NativeNotifications(this);
-  }
+  ) {}
 
   initialize(): void {
     this.ensureWindow(messagesTarget(), true);
@@ -44,6 +40,9 @@ export class WindowManager implements NotificationRouter {
       if (!allowedTargetIds.has(targetId)) {
         instance.destroy();
         this.instances.delete(targetId);
+      } else {
+        const descriptor = this.getDescriptor(targetId);
+        if (descriptor) instance.updateDescriptor(descriptor);
       }
     }
 
@@ -54,6 +53,10 @@ export class WindowManager implements NotificationRouter {
     return this.store.getAccounts().filter((account) =>
       kind === "gmail" ? account.gmailEnabled : account.calendarEnabled
     );
+  }
+
+  reloadAll(): void {
+    for (const instance of this.instances.values()) instance.reload();
   }
 
   destroyAll(): void {
@@ -69,7 +72,7 @@ export class WindowManager implements NotificationRouter {
       return instance;
     }
 
-    instance = new AppInstance(descriptor, this.store, this.notifications, {
+    instance = new AppInstance(descriptor, this.store, {
       onWindowClosed: (targetId) => {
         this.instances.delete(targetId);
       },

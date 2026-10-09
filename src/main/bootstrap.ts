@@ -1,5 +1,5 @@
-import { app } from "electron";
-import { APP_ID, APP_NAME, messagesTarget } from "./constants";
+import { app, dialog, Menu } from "electron";
+import { APP_ID, APP_NAME, messagesTarget, gmailTarget, calendarTarget } from "./constants";
 import { logger } from "./logger";
 import { AppStore } from "./store";
 import { WindowManager } from "./window-manager";
@@ -10,10 +10,7 @@ declare global {
   var __GWARP_QUITTING__: boolean | undefined;
 }
 
-if (process.platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland") {
-  app.commandLine.appendSwitch("enable-features", "UseOzonePlatform");
-  app.commandLine.appendSwitch("ozone-platform-hint", "auto");
-}
+app.enableSandbox();
 
 app.setName(APP_NAME);
 (app as typeof app & { setDesktopName?: (name: string) => void }).setDesktopName?.(`${APP_NAME}.desktop`);
@@ -31,7 +28,7 @@ app.on("second-instance", () => {
   windowManager?.surfaceTarget(messagesTarget().id, "second-instance");
 });
 
-app.whenReady().then(() => {
+if (gotLock) app.whenReady().then(() => {
   logger.init();
   logger.info("app-ready");
 
@@ -52,9 +49,25 @@ app.whenReady().then(() => {
   });
 
   const store = new AppStore();
+  if (store.recoveryNotice) void dialog.showMessageBox({ type: "warning", message: "Settings recovered", detail: store.recoveryNotice });
   let trayController: TrayController | null = null;
+  const rebuildMenu = () => {
+    const targets = [messagesTarget(), ...store.getAccounts().flatMap((account) => [
+      ...(account.gmailEnabled ? [gmailTarget(account)] : []),
+      ...(account.calendarEnabled ? [calendarTarget(account)] : []),
+    ])];
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { label: "gwrap", submenu: [
+        { label: "Manage Accounts", accelerator: "CmdOrCtrl+,", click: () => manageAccountsWindow.show() },
+        { label: "Reload Apps", accelerator: "CmdOrCtrl+R", click: () => windowManager?.reloadAll() },
+        { type: "separator" }, { role: "quit" },
+      ] },
+      { label: "Apps", submenu: targets.map((target) => ({ label: target.title, click: () => windowManager?.surfaceTarget(target.id, "menu") })) },
+      { role: "editMenu" },
+    ]));
+  };
   windowManager = new WindowManager(store, {
-    onTargetsChanged: () => trayController?.rebuild(),
+    onTargetsChanged: () => { trayController?.rebuild(); rebuildMenu(); },
   });
 
   const manageAccountsWindow = new ManageAccountsWindow(store, {
@@ -73,10 +86,15 @@ app.whenReady().then(() => {
     }
   );
 
+  rebuildMenu();
   windowManager.initialize();
   trayController.create();
+}).catch((error) => {
+  dialog.showErrorBox("gwrap could not start", String(error));
+  app.quit();
 });
 
 app.on("before-quit", () => {
   global.__GWARP_QUITTING__ = true;
+  windowManager?.destroyAll();
 });

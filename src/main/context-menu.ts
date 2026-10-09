@@ -1,4 +1,5 @@
-import { BrowserWindow, Menu, clipboard, shell, type ContextMenuParams, type MenuItemConstructorOptions } from "electron";
+import { openExternalUrl } from "./external-links";
+import { BrowserWindow, Menu, clipboard, type ContextMenuParams, type MenuItemConstructorOptions } from "electron";
 
 export type ContextMenuMode = "native-first" | "page-first";
 
@@ -53,7 +54,7 @@ export function installContextMenu(window: BrowserWindow, mode: ContextMenuMode 
         window.webContents.session.addWordToSpellCheckerDictionary(word);
       },
       openLink: (url) => {
-        void shell.openExternal(url);
+        void openExternalUrl(url);
       },
       copyLink: (url) => {
         clipboard.writeText(url);

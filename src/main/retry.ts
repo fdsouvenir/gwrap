@@ -17,7 +17,10 @@ export class RetryController {
   }
 
   schedule(): boolean {
-    if (this.attempts >= this.maxAttempts || this.timer) {
+    if (this.timer) {
+      return true;
+    }
+    if (this.attempts >= this.maxAttempts) {
       return false;
     }
 

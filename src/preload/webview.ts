@@ -1,48 +1,23 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { NativeNotificationPayload } from "../shared/types";
 
-const targetId = process.argv.find((entry) => entry.startsWith("--target-id="))?.split("=")[1] ?? "";
-
+const targetId = process.argv.find((entry) => entry.startsWith("--target-id="))?.slice("--target-id=".length) ?? "";
 contextBridge.exposeInMainWorld("gwrapDesktop", {
-  notify(payload: NativeNotificationPayload) {
-    return ipcRenderer.invoke(`web-notification:${targetId}`, payload);
-  },
+  surface: () => ipcRenderer.invoke(`window-action:${targetId}`, "surface"),
+  retry: () => ipcRenderer.invoke(`window-action:${targetId}`, "retry"),
 });
 
-window.addEventListener("DOMContentLoaded", () => {
-  const script = document.createElement("script");
-  script.textContent = `
-    (() => {
-      if (!window.gwrapDesktop || window.__gwrapNotificationPatched) {
-        return;
-      }
-
-      window.__gwrapNotificationPatched = true;
-      const NativeNotification = window.Notification;
-
-      function WrappedNotification(title, options = {}) {
-        window.gwrapDesktop.notify({
-          title,
-          body: options.body,
-          tag: options.tag
-        });
-
-        return {
-          close() {}
-        };
-      }
-
-      WrappedNotification.permission = "granted";
-      WrappedNotification.requestPermission = () => Promise.resolve("granted");
-      WrappedNotification.prototype = NativeNotification ? NativeNotification.prototype : {};
-
-      Object.defineProperty(window, "Notification", {
-        configurable: true,
-        writable: true,
-        value: WrappedNotification
-      });
-    })();
-  `;
-  document.documentElement.appendChild(script);
-  script.remove();
+// Keep Chromium's native Notification implementation, including events, close,
+// tags and permissions. Add only window activation for document notifications.
+contextBridge.executeInMainWorld({
+  func: () => {
+    const desktop = (window as unknown as { gwrapDesktop: { surface(): Promise<void> } }).gwrapDesktop;
+    if (!window.Notification) return;
+    window.Notification = new Proxy(window.Notification, {
+      construct(target, args) {
+        const notification = Reflect.construct(target, args) as Notification;
+        notification.addEventListener("click", () => { void desktop.surface().catch(() => {}); });
+        return notification;
+      },
+    });
+  },
 });

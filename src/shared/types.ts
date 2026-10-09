@@ -39,9 +39,3 @@ export interface TargetDescriptor {
   icon: string;
   partition: string;
 }
-
-export interface NativeNotificationPayload {
-  title: string;
-  body?: string;
-  tag?: string;
-}
