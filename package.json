@@ -1,6 +1,6 @@
 {
   "name": "gwrap",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Desktop wrappers for Google web apps on Linux",
   "author": "Frederic Souvenir <fred@fdsconsulting.com>",
   "main": "build/main/bootstrap.js",
