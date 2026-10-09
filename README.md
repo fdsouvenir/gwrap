@@ -1,46 +1,71 @@
 # gwrap
 
-gwrap is a Linux desktop wrapper for Google Messages, Gmail, and Google Calendar. It runs the web apps in Electron windows, keeps separate persistent sessions for configured accounts, and exposes the windows through a system-tray menu.
+Linux desktop windows for Google Messages, Gmail, and Calendar, with separate persistent sign-ins for each configured account.
 
-## What it is for
+## Install on Ubuntu
 
-Use gwrap when you want Google Messages and selected Gmail or Calendar accounts to behave like separate desktop windows on Linux. Google Messages is always available; Gmail and Calendar windows are enabled per account from **Manage Accounts**. Window positions and account settings are stored in Electron's local user-data directory.
-
-## Requirements
-
-- Linux
-- Node.js and npm
-
-## Basic usage
-
-Clone the repository, install dependencies, and start the app:
+Use Node.js 24 or newer and npm. From this checkout:
 
 ```sh
-git clone https://github.com/fdsouvenir/gwrap.git
-cd gwrap
-npm install
+npm ci
+npm run install:desktop
+```
+
+To obtain the source first, run `git clone https://github.com/fdsouvenir/gwrap.git` and `cd gwrap`.
+
+This builds the Debian package and AppImage, installs the Debian package using `sudo`, and replaces the user's old checkout launcher with the packaged desktop entry. The previous entry is backed up next to it. The installed app runs from `/opt/gwrap` without Node.js, npm, or this checkout. Quit gwrap before reinstalling, then launch it from the applications menu. The installer does not remove account settings.
+
+The Debian package configures an application-specific AppArmor profile on supported Ubuntu releases. Do not disable Ubuntu's user-namespace restrictions globally or launch gwrap with `--no-sandbox`. Prefer the Debian package on Ubuntu; an AppImage may require separate sandbox configuration.
+
+## Develop
+
+```sh
+npm ci
 npm start
 ```
 
-The app opens Google Messages and adds a **gwrap** tray icon. Use the tray menu to open Messages, manage accounts, or open an enabled Gmail or Calendar account. Sign in inside each app window; each configured account uses its own persistent Electron partition.
-
-Run the tests:
+`npm start` compiles the source and launches Electron with sandboxing. If the development Electron helper needs setup on this machine:
 
 ```sh
-npm test
+sudo chown root:root node_modules/electron/dist/chrome-sandbox
+sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
 ```
 
-Build Linux packages:
+Dependency reinstalls can replace that helper. `npm run restart` restarts a checkout-launched instance; quit an installed instance from its tray first because all instances share a single-instance lock.
+
+## Use
+
+- Use the tray to open Messages, Gmail, Calendar, or Manage Accounts.
+- Press **Alt** to reveal the application menu if the tray is unavailable.
+- **Ctrl+,** opens Manage Accounts. **Ctrl+R** reloads the open app targets.
+- Closing a primary app window hides it; Quit exits gwrap.
+- Removing an account asks for confirmation, closes its windows, and clears its local sign-in and cached data. This does not delete the Google account.
+- Camera/microphone access requires approval, scoped to the requesting Google app for the current gwrap session.
+- Enable notifications in the Google web app and your desktop notification settings. Document notifications retain the browser's native events and close behavior; clicking one also surfaces its window. Service-worker notifications are not replaced with a custom shim. In isolated Electron 44 verification, `showNotification()` resolved but `getNotifications()` did not complete; service-worker delivery and click handling remain unverified.
+
+## Recovery and troubleshooting
+
+Settings are stored in `~/.config/gwrap/settings.json` with a previous valid snapshot in `settings.json.bak`. Interrupted writes use atomic replacement. A valid backup is recovered with a visible notice; damaged originals are preserved. If both files are invalid, startup stops with an error instead of overwriting them.
+
+Logs are in `~/.config/gwrap/logs/gwrap.log`. To diagnose a desktop startup failure, run `/opt/gwrap/gwrap` in a terminal. For a development launch, run `npm start`. A blank/offline page retries automatically and then offers a **Try again** button.
+
+Account sessions live under Electron's user-data directory. Back up the whole directory while gwrap is closed before moving machines or making manual repairs. Legacy account metadata is migrated when current settings are absent; cross-application session directories are not automatically moved.
+
+## Verify and package
 
 ```sh
+npm run compile
+npm test
 npm run build
 ```
 
-The Electron Builder configuration produces Debian and AppImage targets.
+Tests cover URL boundaries, settings recovery/write failures, recovery timer cancellation, account IDs, context menus, and log redaction. Manual checks should include Google sign-in, notification delivery/clicks, popups, tray behavior, and a sandboxed installed launch on the target desktop.
+
+`build/`, `dist/`, and `node_modules/` are generated and must not be committed. Review dependency advisories before upgrading; do not blindly apply `npm audit fix --force`. Some remaining moderate advisories are in the packaging toolchain, not bundled application JavaScript.
 
 ## Source layout
 
-- `src/main/` — Electron startup, windows, tray menu, account storage, notifications, and retry handling
+- `src/main/` — Electron startup, windows, tray, account storage, permissions, and retry handling
 - `src/preload/` — isolated bridges for webview and account-management windows
-- `assets/` — account-management UI
-- `tests/` — Vitest coverage for account utilities
+- `assets/` — account-management and connection-recovery UI
+- `tests/` — focused Vitest regression coverage

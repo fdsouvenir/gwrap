@@ -10,7 +10,8 @@
     "start:sandboxed": "npm run compile && electron .",
     "restart": "scripts/restart-desktop.sh",
     "build": "npm run compile && electron-builder --linux",
-    "test": "vitest run"
+    "test": "vitest run",
+    "install:desktop": "npm run build && scripts/install-desktop.sh"
   },
   "build": {
     "appId": "com.gwrap.linux",
@@ -21,7 +22,8 @@
         "AppImage"
       ],
       "category": "Network",
-      "icon": "icons/google-g.png"
+      "icon": "icons/google-g.png",
+      "syncDesktopName": true
     },
     "files": [
       "build/**",
@@ -35,5 +37,6 @@
     "electron-builder": "^26.15.3",
     "typescript": "^5.8.3",
     "vitest": "^5.0.3"
-  }
+  },
+  "desktopName": "gwrap.desktop"
 }
