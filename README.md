@@ -69,3 +69,7 @@ Tests cover URL boundaries, settings recovery/write failures, recovery timer can
 - `src/preload/` — isolated bridges for webview and account-management windows
 - `assets/` — account-management and connection-recovery UI
 - `tests/` — focused Vitest regression coverage
+
+## Release
+
+Changes on `main` run compilation, tests, and Linux packaging in GitHub Actions. To release, commit the product changes, add `release-notes/<version>.md`, then update both npm version files. After local validation and a clean worktree, push the branch, wait for its checks, and push an annotated `v<version>` tag. The tag workflow checks that the version and notes match, rebuilds the packages, and publishes a GitHub release with Debian and AppImage downloads. There is no npm package publication.
