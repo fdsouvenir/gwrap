@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Manage Accounts</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';">
     <style>
       :root {
         color-scheme: light;
@@ -67,6 +68,11 @@
         border-bottom: 1px solid var(--border);
       }
 
+      @media (max-width: 680px) {
+        .account-row { grid-template-columns: 1fr 1fr; }
+        .account-row > input[type="text"] { grid-column: 1 / -1; }
+      }
+
       .account-row:last-child {
         border-bottom: 0;
         padding-bottom: 0;
@@ -121,6 +127,7 @@
     <main>
       <div>
         <h1>Accounts</h1>
+        <p id="status" role="status" aria-live="polite"></p>
         <p>Shared accounts drive Gmail and Calendar windows. Messages is always available.</p>
       </div>
 
@@ -132,7 +139,7 @@
       <section>
         <h2>Add Account</h2>
         <div class="account-row" style="border-bottom: 0; padding-bottom: 0;">
-          <input id="new-name" type="text" placeholder="Account name" />
+          <input id="new-name" aria-label="Account name" maxlength="200" type="text" placeholder="Account name" />
           <label><input id="new-gmail" type="checkbox" checked /> Gmail</label>
           <label><input id="new-calendar" type="checkbox" checked /> Calendar</label>
           <button id="add-account" class="primary">Add</button>
@@ -141,86 +148,6 @@
       </section>
     </main>
 
-    <script>
-      const accountsEl = document.getElementById("accounts");
-      const newNameEl = document.getElementById("new-name");
-      const newGmailEl = document.getElementById("new-gmail");
-      const newCalendarEl = document.getElementById("new-calendar");
-      const addButtonEl = document.getElementById("add-account");
-
-      async function loadAccounts() {
-        const accounts = await window.manageAccountsApi.list();
-        renderAccounts(accounts);
-      }
-
-      function renderAccounts(accounts) {
-        if (!accounts.length) {
-          accountsEl.className = "empty";
-          accountsEl.textContent = "No accounts configured yet.";
-          return;
-        }
-
-        accountsEl.className = "";
-        accountsEl.innerHTML = "";
-
-        for (const account of accounts) {
-          const row = document.createElement("div");
-          row.className = "account-row";
-          row.innerHTML = `
-            <input type="text" value="${escapeHtml(account.name)}" />
-            <label><input type="checkbox" ${account.gmailEnabled ? "checked" : ""} /> Gmail</label>
-            <label><input type="checkbox" ${account.calendarEnabled ? "checked" : ""} /> Calendar</label>
-            <button class="secondary">Save</button>
-            <button class="danger">Remove</button>
-          `;
-
-          const [nameInput, gmailLabel, calendarLabel, saveButton, removeButton] = row.children;
-          saveButton.addEventListener("click", async () => {
-            await window.manageAccountsApi.save({
-              id: account.id,
-              name: nameInput.value,
-              gmailEnabled: gmailLabel.querySelector("input").checked,
-              calendarEnabled: calendarLabel.querySelector("input").checked
-            });
-            await loadAccounts();
-          });
-
-          removeButton.addEventListener("click", async () => {
-            await window.manageAccountsApi.remove(account.id);
-            await loadAccounts();
-          });
-
-          accountsEl.appendChild(row);
-        }
-      }
-
-      function escapeHtml(value) {
-        return value
-          .replaceAll("&", "&amp;")
-          .replaceAll("<", "&lt;")
-          .replaceAll(">", "&gt;")
-          .replaceAll('"', "&quot;");
-      }
-
-      addButtonEl.addEventListener("click", async () => {
-        if (!newNameEl.value.trim()) {
-          newNameEl.focus();
-          return;
-        }
-
-        await window.manageAccountsApi.save({
-          name: newNameEl.value,
-          gmailEnabled: newGmailEl.checked,
-          calendarEnabled: newCalendarEl.checked
-        });
-
-        newNameEl.value = "";
-        newGmailEl.checked = true;
-        newCalendarEl.checked = true;
-        await loadAccounts();
-      });
-
-      loadAccounts();
-    </script>
+    <script src="manage-accounts.js"></script>
   </body>
 </html>
