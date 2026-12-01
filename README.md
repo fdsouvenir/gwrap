@@ -39,6 +39,7 @@ Dependency reinstalls can replace that helper. `npm run restart` restarts a chec
 - Press **Alt** to reveal the application menu if the tray is unavailable.
 - **Ctrl+,** opens Manage Accounts. **Ctrl+R** reloads the open app targets.
 - Closing a primary app window hides it; Quit exits gwrap.
+- Notification clicks restore the matching app window on the current workspace. Linux launches use X11/XWayland because Electron's native Wayland windows cannot perform that workspace move. An explicit `--ozone-platform=wayland` override retains native Wayland behavior.
 - Removing an account asks for confirmation, closes its windows, and clears its local sign-in and cached data. This does not delete the Google account.
 - Camera/microphone access requires approval, scoped to the requesting Google app for the current gwrap session.
 - Enable notifications in the Google web app and your desktop notification settings. Document notifications retain the browser's native events and close behavior; clicking one also surfaces its window. Service-worker notifications are not replaced with a custom shim. In isolated Electron 44 verification, `showNotification()` resolved but `getNotifications()` did not complete; service-worker delivery and click handling remain unverified.

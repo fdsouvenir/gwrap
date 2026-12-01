@@ -6,8 +6,8 @@
   "main": "build/main/bootstrap.js",
   "scripts": {
     "compile": "rm -rf build && tsc -p tsconfig.json",
-    "start": "npm run compile && electron .",
-    "start:sandboxed": "npm run compile && electron .",
+    "start": "npm run compile && electron . --ozone-platform=x11",
+    "start:sandboxed": "npm run compile && electron . --ozone-platform=x11",
     "restart": "scripts/restart-desktop.sh",
     "build": "npm run compile && electron-builder --linux",
     "test": "vitest run",
@@ -23,7 +23,8 @@
       ],
       "category": "Network",
       "icon": "icons/google-g.png",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "executableArgs": ["--ozone-platform=x11"]
     },
     "files": [
       "build/**",

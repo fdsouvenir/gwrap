@@ -10,6 +10,16 @@ declare global {
   var __GWARP_QUITTING__: boolean | undefined;
 }
 
+// Ozone chooses its backend before bootstrap runs. Relaunch direct invocations
+// with X11/XWayland so Electron can move windows to the current workspace.
+// Preserve an explicitly requested backend and pure Wayland environments.
+if (process.platform === "linux" && process.env.DISPLAY &&
+    !process.argv.some((arg) => arg.startsWith("--ozone-platform")) &&
+    app.commandLine.getSwitchValue("ozone-platform") !== "x11") {
+  app.relaunch({ args: [...process.argv.slice(1), "--ozone-platform=x11"] });
+  app.exit(0);
+}
+
 app.enableSandbox();
 
 app.setName(APP_NAME);
