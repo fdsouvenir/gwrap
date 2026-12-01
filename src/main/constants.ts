@@ -8,6 +8,15 @@ export const STORE_FILENAME = "settings.json";
 export const MESSAGES_TARGET_ID = "messages";
 export const MANAGE_ACCOUNTS_WINDOW_ID = "manage-accounts";
 
+const GOOGLE_ACCOUNT_ORIGINS = [
+  "https://accounts.google.com",
+  // Google synchronizes sign-in cookies here before returning to the app.
+  "https://accounts.youtube.com",
+  "https://myaccount.google.com",
+  "https://www.google.com",
+  "https://gds.google.com",
+];
+
 export function iconPath(icon: string): string {
   return path.join(app.getAppPath(), "icons", icon);
 }
@@ -21,10 +30,7 @@ export function messagesTarget(): TargetDescriptor {
     url: "https://messages.google.com/web/conversations",
     internalOrigins: [
       "https://messages.google.com",
-      "https://accounts.google.com",
-      "https://myaccount.google.com",
-      "https://www.google.com",
-      "https://gds.google.com",
+      ...GOOGLE_ACCOUNT_ORIGINS,
     ],
     icon: "messages.png",
     partition: "persist:gmessages",
@@ -45,10 +51,7 @@ export function gmailTarget(account: Account): TargetDescriptor {
     url: "https://mail.google.com/mail/u/0/",
     internalOrigins: [
       "https://mail.google.com",
-      "https://accounts.google.com",
-      "https://myaccount.google.com",
-      "https://www.google.com",
-      "https://gds.google.com",
+      ...GOOGLE_ACCOUNT_ORIGINS,
     ],
     icon: "gmail.png",
     partition: account.partition,
@@ -65,10 +68,7 @@ export function calendarTarget(account: Account): TargetDescriptor {
     url: "https://calendar.google.com/calendar/u/0/r",
     internalOrigins: [
       "https://calendar.google.com",
-      "https://accounts.google.com",
-      "https://myaccount.google.com",
-      "https://www.google.com",
-      "https://gds.google.com",
+      ...GOOGLE_ACCOUNT_ORIGINS,
     ],
     icon: "google-g.png",
     partition: account.partition,
