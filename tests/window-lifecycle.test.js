@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-vi.mock("electron", () => ({ ipcMain: { removeHandler: vi.fn() }, app: { getAppPath: () => "/tmp" } }));
+vi.mock("electron", () => ({ ipcMain: { removeHandler: vi.fn(), removeAllListeners: vi.fn() }, app: { getAppPath: () => "/tmp" } }));
 import { AppInstance } from "../src/main/app-instance";
 import { messagesTarget } from "../src/main/constants";
 

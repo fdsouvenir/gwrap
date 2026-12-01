@@ -28,6 +28,7 @@ export class AppInstance {
   private lastVisible = false;
   private workspaceVisibilityTimer: NodeJS.Timeout | null = null;
   private readonly actionChannel: string;
+  private readonly notificationClickChannel: string;
   private disposed = false;
   private readonly popups = new Set<BrowserWindow>();
   private boundsTimer: NodeJS.Timeout | null = null;
@@ -40,6 +41,7 @@ export class AppInstance {
     private readonly events: AppInstanceEvents
   ) {
     this.actionChannel = `window-action:${this.descriptor.id}`;
+    this.notificationClickChannel = `notification-click:${this.descriptor.id}`;
     this.retryController = new RetryController(3, 1500, () => {
       logger.warn("retrying-window-load", { targetId: this.descriptor.id });
       this.recoverWindow();
@@ -109,11 +111,10 @@ export class AppInstance {
       return;
     }
 
+    this.promoteToCurrentWorkspace();
     if (this.window.isMinimized()) {
       this.window.restore();
     }
-
-    this.promoteToCurrentWorkspace();
     this.window.show();
     this.window.focus();
     logger.info("window-surfaced", { targetId: this.descriptor.id, reason });
@@ -263,6 +264,23 @@ export class AppInstance {
 
   private configureActions(): void {
     this.disposeActionHandler();
+    ipcMain.on(this.notificationClickChannel, (event) => {
+      let activated = false;
+      try {
+        const owner = [this.window, ...this.popups].find((window) => window?.webContents === event.sender);
+        if (!owner || event.senderFrame !== event.sender.mainFrame || !this.isInternalUrl(event.senderFrame.url)) {
+          logger.warn("notification-click-rejected", { targetId: this.descriptor.id });
+          return;
+        }
+        this.surface("notification");
+        activated = true;
+      } catch (error) {
+        logger.warn("notification-activation-failed", { targetId: this.descriptor.id, error: String(error) });
+      } finally {
+        // A missing reply would leave the renderer blocked on sendSync.
+        event.returnValue = activated;
+      }
+    });
     ipcMain.handle(this.actionChannel, (event, action: unknown) => {
       const owner = [this.window, ...this.popups].find((window) => window?.webContents === event.sender);
       if (!owner || event.senderFrame !== event.sender.mainFrame) throw new Error("Invalid sender");
@@ -382,5 +400,6 @@ export class AppInstance {
 
   private disposeActionHandler(): void {
     ipcMain.removeHandler(this.actionChannel);
+    ipcMain.removeAllListeners(this.notificationClickChannel);
   }
 }
