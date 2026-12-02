@@ -1,4 +1,4 @@
-import { Menu, Tray, nativeImage } from "electron";
+import { Menu, Tray, app, nativeImage } from "electron";
 import { accountTargetId, iconPath, messagesTarget } from "./constants";
 import type { WindowManager } from "./window-manager";
 
@@ -8,13 +8,14 @@ export class TrayController {
   constructor(
     private readonly windowManager: WindowManager,
     private readonly openManageAccounts: () => void,
+    private readonly openLogs: () => void,
     private readonly quitApp: () => void
   ) {}
 
   create(): void {
     const trayIcon = nativeImage.createFromPath(iconPath("google-g.png")).resize({ width: 24, height: 24 });
     this.tray = new Tray(trayIcon);
-    this.tray.setToolTip("gwrap");
+    this.tray.setToolTip(`gwrap ${app.getVersion()}`);
     this.rebuild();
     this.tray.on("click", () => {
       this.tray?.popUpContextMenu();
@@ -47,6 +48,10 @@ export class TrayController {
       {
         label: "Manage Accounts",
         click: () => this.openManageAccounts(),
+      },
+      {
+        label: "Open Logs Folder",
+        click: () => this.openLogs(),
       },
       { type: "separator" },
       {

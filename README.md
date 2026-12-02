@@ -49,7 +49,7 @@ Dependency reinstalls can replace that helper. `npm run restart` restarts a chec
 
 Settings are stored in `~/.config/gwrap/settings.json` with a previous valid snapshot in `settings.json.bak`. Interrupted writes use atomic replacement. A valid backup is recovered with a visible notice; damaged originals are preserved. If both files are invalid, startup stops with an error instead of overwriting them.
 
-Logs are in `~/.config/gwrap/logs/gwrap.log`. To diagnose a desktop startup failure, run `/opt/gwrap/gwrap` in a terminal. For a development launch, run `npm start`. A blank/offline page retries automatically and then offers a **Try again** button.
+Logs are in `~/.config/gwrap/logs/gwrap.log` (tray → **Open Logs Folder**). Each launch records the version, Electron version, display backend, and whether it is the installed or checkout build; links sent to the browser and permission decisions are logged by origin only. Unexpected main-process errors are logged and shown in a dialog before gwrap quits. To diagnose a desktop startup failure, run `/opt/gwrap/gwrap` in a terminal. For a development launch, run `npm start`. A blank/offline page retries automatically and then offers a **Try again** button.
 
 Account sessions live under Electron's user-data directory. Back up the whole directory while gwrap is closed before moving machines or making manual repairs. Legacy account metadata is migrated when current settings are absent; cross-application session directories are not automatically moved.
 

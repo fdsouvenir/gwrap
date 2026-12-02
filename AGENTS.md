@@ -16,7 +16,8 @@ Main-process code lives in `src/main/`, preload scripts in `src/preload/`, and s
 - `src/main/manage-accounts-window.ts` — Account management window and its validated `manage-accounts:*` IPC handlers.
 - `src/main/store.ts` — JSON store (`settings.json`) for accounts and window bounds under Electron `userData`. Instantiate only after `app.ready`, since it calls `app.getPath("userData")`.
 - `src/main/context-menu.ts` — Chrome-like right-click menu (Electron has none built in). Shown only when the page does not cancel `contextmenu`, so Google's own menus take precedence.
-- `src/main/retry.ts`, `logger.ts`, `account-utils.ts` — Offline retry, URL-redacting logger, and account ID helpers.
+- `src/main/logger.ts` — File logger at `~/.config/gwrap/logs/gwrap.log`, initialized at module load in `bootstrap.ts` so startup and relaunch events are captured. Log link destinations with `originForLog()`, never full URLs.
+- `src/main/retry.ts`, `account-utils.ts` — Offline retry and account ID helpers.
 - `src/preload/webview.ts` — Preload for Google pages. Keeps Chromium's native `Notification` implementation and only adds window activation on click (synchronous `notification-click:<target-id>` IPC) plus offline retry (`window-action:<target-id>`). Reads its target from the `--target-id=` additional argument.
 - `src/preload/manage-accounts.ts` — Narrow bridge for the account management window.
 
@@ -25,6 +26,7 @@ Main-process code lives in `src/main/`, preload scripts in `src/preload/`, and s
 - Session partitions isolate storage per account, not per window: Messages uses `persist:gmessages`; Gmail and Calendar for the same account share that account's `persist:account-<uuid>` partition.
 - All windows use `contextIsolation: true`, `sandbox: true`, and `nodeIntegration: false`, with preload bridges exposing only narrow, sender-validated IPC.
 - Window close hides to tray; a real quit requires `global.__GWARP_QUITTING__` (spelled this way in code).
+- An uncaught main-process exception is logged, shown in a dialog, and exits the app; a startup failure does the same instead of leaving a trayless process.
 - The user agent is stripped of the Electron identifier to avoid Google blocking.
 - All launch paths pass `--ozone-platform=x11` (`npm start`, `launch-desktop.sh`, and the packaged `executableArgs`), so the app runs under X11/XWayland even on Wayland sessions.
 
@@ -63,6 +65,8 @@ Tests use Vitest under `tests/`, named `*.test.ts` or `*.test.js`. Verify change
 Use short imperative commit subjects such as `Add Gmail rename flow` or `Fix external link handling`, and keep unrelated changes out of the same commit. Pushes to `main`, pull requests, and `v*` tags run `.github/workflows/release.yml`; a `vX.Y.Z` tag must match `package.json` and have `release-notes/X.Y.Z.md`, and publishes a GitHub release.
 
 Pull requests should include a concise summary, manual verification steps, and screenshots when UI or tray behavior changes. Link related issues and call out packaging or runtime risks explicitly.
+
+To check which build is running, read the latest `app-starting` line in the log: installed builds show `"packaged":true` and `execPath` `/opt/gwrap/gwrap`.
 
 ## Configuration Notes
 

@@ -12,7 +12,7 @@ import { isTrustedUrl } from "./url-policy";
 import { openExternalUrl } from "./external-links";
 import { configurePermissions } from "./permissions";
 import type { TargetDescriptor } from "../shared/types";
-import { logger } from "./logger";
+import { logger, originForLog } from "./logger";
 import { RetryController } from "./retry";
 import { iconPath } from "./constants";
 import { installContextMenu } from "./context-menu";
@@ -241,6 +241,7 @@ export class AppInstance {
           },
         } };
       }
+      logger.info("popup-opened-externally", { targetId: this.descriptor.id, destination: originForLog(url) });
       void openExternalUrl(url);
       return { action: "deny" };
     });
@@ -253,6 +254,7 @@ export class AppInstance {
     const guard = (event: Electron.Event, url: string) => {
       if (!this.isInternalUrl(url)) {
         event.preventDefault();
+        logger.info("navigation-opened-externally", { targetId: this.descriptor.id, destination: originForLog(url) });
         void openExternalUrl(url);
       }
     };

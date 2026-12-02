@@ -1,5 +1,6 @@
 import { BrowserWindow, dialog, type Session } from "electron";
 import { isTrustedUrl } from "./url-policy";
+import { logger, originForLog } from "./logger";
 
 const configured = new WeakSet<Session>();
 const notificationOrigins = ["https://messages.google.com", "https://mail.google.com", "https://calendar.google.com"];
@@ -13,8 +14,12 @@ export function configurePermissions(session: Session): void {
     if (!isTrustedUrl(origin, notificationOrigins)) return false;
     return permission === "notifications" || (permission === "media" && mediaGrants.has(new URL(origin).origin));
   });
-  session.setPermissionRequestHandler((contents, permission, callback, details) => {
+  session.setPermissionRequestHandler((contents, permission, rawCallback, details) => {
     const origin = details.requestingUrl;
+    const callback = (granted: boolean) => {
+      logger.info(granted ? "permission-granted" : "permission-denied", { permission, origin: originForLog(origin) });
+      rawCallback(granted);
+    };
     if (!isTrustedUrl(origin, notificationOrigins)) return callback(false);
     if (permission === "notifications") return callback(true);
     if (permission !== "media" || !contents || contents.isDestroyed() || !details.isMainFrame) return callback(false);

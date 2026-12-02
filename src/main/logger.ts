@@ -19,20 +19,36 @@ export function redactUrlForLog(value: string): string {
   }
 }
 
+/** Scheme and host only: link paths in mail often carry tokens. */
+export function originForLog(value: string): string {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "mailto:" ? "mailto:" : parsed.origin;
+  } catch {
+    return "invalid-url";
+  }
+}
+
 class Logger {
   private initialized = false;
   private logFilePath = "";
+  directory = "";
 
   init(): void {
     if (this.initialized) {
       return;
     }
 
-    const logDir = path.join(app.getPath("userData"), "logs");
-    fs.mkdirSync(logDir, { recursive: true, mode: 0o700 });
-    this.logFilePath = path.join(logDir, "gwrap.log");
-    this.ensureLogFile();
-    this.initialized = true;
+    try {
+      const logDir = path.join(app.getPath("userData"), "logs");
+      fs.mkdirSync(logDir, { recursive: true, mode: 0o700 });
+      this.logFilePath = path.join(logDir, "gwrap.log");
+      this.ensureLogFile();
+      this.directory = logDir;
+      this.initialized = true;
+    } catch (error) {
+      console.error(`gwrap: file logging unavailable: ${String(error)}`);
+    }
   }
 
   info(message: string, meta?: Record<string, unknown>): void {
@@ -57,8 +73,12 @@ class Logger {
       return;
     }
 
-    this.rotateIfNeeded(Buffer.byteLength(line));
-    fs.appendFileSync(this.logFilePath, line);
+    try {
+      this.rotateIfNeeded(Buffer.byteLength(line));
+      fs.appendFileSync(this.logFilePath, line);
+    } catch {
+      // Logging must never take the app down; stdout still has the line.
+    }
     console.log(line.trim());
   }
 
