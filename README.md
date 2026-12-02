@@ -39,6 +39,7 @@ Dependency reinstalls can replace that helper. `npm run restart` restarts a chec
 - Press **Alt** to reveal the application menu if the tray is unavailable.
 - **Ctrl+,** opens Manage Accounts. **Ctrl+R** reloads the open app targets.
 - Closing a primary app window hides it; Quit exits gwrap.
+- Right-click shows a Chrome-like menu for links, images, text, and spelling wherever the Google app does not provide its own menu. Links open in your default browser.
 - Notification clicks restore the matching app window on the current workspace. Linux launches use X11/XWayland because Electron's native Wayland windows cannot perform that workspace move. An explicit `--ozone-platform=wayland` override retains native Wayland behavior.
 - Removing an account asks for confirmation, closes its windows, and clears its local sign-in and cached data. This does not delete the Google account.
 - Camera/microphone access requires approval, scoped to the requesting Google app for the current gwrap session.

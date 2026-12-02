@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildContextMenuTemplate, shouldShowNativeContextMenu, type ContextMenuState } from "../src/main/context-menu";
+import { buildContextMenuTemplate, type ContextMenuActions, type ContextMenuState } from "../src/main/context-menu";
 
 function baseState(overrides: Partial<ContextMenuState> = {}): ContextMenuState {
   return {
@@ -7,7 +7,6 @@ function baseState(overrides: Partial<ContextMenuState> = {}): ContextMenuState 
     misspelledWord: "",
     selectionText: "",
     isEditable: false,
-    shiftPressed: false,
     canUndo: false,
     canRedo: false,
     canCut: false,
@@ -15,19 +14,85 @@ function baseState(overrides: Partial<ContextMenuState> = {}): ContextMenuState 
     canPaste: false,
     canSelectAll: false,
     linkURL: "",
+    imageURL: "",
+    canGoBack: false,
+    canGoForward: false,
+    showNavigation: true,
+    showInspect: false,
     ...overrides,
   };
 }
 
-describe("buildContextMenuTemplate", () => {
-  it("includes spelling suggestions and edit actions for editable misspellings", () => {
-    const actions = {
-      replaceMisspelling: vi.fn(),
-      addWordToDictionary: vi.fn(),
-      openLink: vi.fn(),
-      copyLink: vi.fn(),
-    };
+function mockActions(): ContextMenuActions {
+  return {
+    replaceMisspelling: vi.fn(),
+    addWordToDictionary: vi.fn(),
+    openExternal: vi.fn(),
+    copyText: vi.fn(),
+    copyImage: vi.fn(),
+    saveImage: vi.fn(),
+    goBack: vi.fn(),
+    goForward: vi.fn(),
+    reload: vi.fn(),
+    inspect: vi.fn(),
+  };
+}
 
+const labels = (template: ReturnType<typeof buildContextMenuTemplate>) =>
+  template.map((item) => item.label ?? item.role ?? item.type);
+
+const click = (template: ReturnType<typeof buildContextMenuTemplate>, label: string) =>
+  template.find((item) => item.label === label)?.click?.({} as never, {} as never, {} as never);
+
+describe("buildContextMenuTemplate", () => {
+  it("offers link actions for a plain link in an email", () => {
+    const actions = mockActions();
+    const template = buildContextMenuTemplate(baseState({ linkURL: "https://example.com/page" }), actions);
+    expect(labels(template)).toEqual(["Open Link in Browser", "Copy Link Address"]);
+    click(template, "Open Link in Browser");
+    click(template, "Copy Link Address");
+    expect(actions.openExternal).toHaveBeenCalledWith("https://example.com/page");
+    expect(actions.copyText).toHaveBeenCalledWith("https://example.com/page");
+  });
+
+  it("copies the real destination of Google redirect links", () => {
+    const actions = mockActions();
+    const wrapped = `https://www.google.com/url?q=${encodeURIComponent("https://example.com/a?b=1")}&sa=D`;
+    click(buildContextMenuTemplate(baseState({ linkURL: wrapped }), actions), "Copy Link Address");
+    expect(actions.copyText).toHaveBeenCalledWith("https://example.com/a?b=1");
+  });
+
+  it("offers email actions for mailto links", () => {
+    const actions = mockActions();
+    const template = buildContextMenuTemplate(baseState({ linkURL: "mailto:a%2Bb@example.com?subject=Hi" }), actions);
+    expect(labels(template)).toEqual(["Send Email", "Copy Email Address"]);
+    click(template, "Copy Email Address");
+    expect(actions.copyText).toHaveBeenCalledWith("a+b@example.com");
+  });
+
+  it("combines link and image actions for a linked image", () => {
+    const template = buildContextMenuTemplate(
+      baseState({ linkURL: "https://example.com", imageURL: "https://lh3.googleusercontent.com/img.png" }),
+      mockActions()
+    );
+    expect(labels(template)).toEqual([
+      "Open Link in Browser",
+      "Copy Link Address",
+      "separator",
+      "Open Image in Browser",
+      "Save Image As…",
+      "Copy Image",
+      "Copy Image Address",
+    ]);
+  });
+
+  it("omits address actions for non-web images", () => {
+    const template = buildContextMenuTemplate(baseState({ imageURL: "blob:https://mail.google.com/x" }), mockActions());
+    expect(labels(template)).toEqual(["Save Image As…", "Copy Image"]);
+  });
+
+  it("includes spelling suggestions and edit actions for editable misspellings", () => {
+    const actions = mockActions();
     const template = buildContextMenuTemplate(
       baseState({
         dictionarySuggestions: ["message", "massage"],
@@ -42,8 +107,7 @@ describe("buildContextMenuTemplate", () => {
       }),
       actions
     );
-
-    expect(template.map((item) => item.label ?? item.role ?? item.type)).toEqual([
+    expect(labels(template)).toEqual([
       "message",
       "massage",
       "separator",
@@ -55,66 +119,42 @@ describe("buildContextMenuTemplate", () => {
       "cut",
       "copy",
       "paste",
-      "separator",
+      "Paste as Plain Text",
       "selectAll",
     ]);
-
-    template[0]?.click?.({} as never, {} as never, {} as never);
+    click(template, "message");
+    click(template, "Add to Dictionary");
     expect(actions.replaceMisspelling).toHaveBeenCalledWith("message");
-
-    template[3]?.click?.({} as never, {} as never, {} as never);
     expect(actions.addWordToDictionary).toHaveBeenCalledWith("messege");
   });
 
-  it("includes link actions and copy for non-editable selected text", () => {
-    const actions = {
-      replaceMisspelling: vi.fn(),
-      addWordToDictionary: vi.fn(),
-      openLink: vi.fn(),
-      copyLink: vi.fn(),
-    };
+  it("offers copy and a truncated Google search for selected text", () => {
+    const actions = mockActions();
+    const selection = "a fairly long selection that exceeds the label limit";
+    const template = buildContextMenuTemplate(baseState({ selectionText: selection, canCopy: true }), actions);
+    expect(labels(template)).toEqual(["copy", "separator", "Search Google for “a fairly long selection that exc…”"]);
+    template[2]?.click?.({} as never, {} as never, {} as never);
+    expect(actions.openExternal).toHaveBeenCalledWith(`https://www.google.com/search?q=${encodeURIComponent(selection)}`);
+  });
 
-    const template = buildContextMenuTemplate(
-      baseState({
-        linkURL: "https://example.com",
-        selectionText: "selected text",
-        canCopy: true,
-      }),
-      actions
-    );
-
-    expect(template.map((item) => item.label ?? item.role ?? item.type)).toEqual([
-      "Open Link",
-      "Copy Link Address",
-      "separator",
-      "copy",
+  it("offers navigation on empty areas", () => {
+    const actions = mockActions();
+    const template = buildContextMenuTemplate(baseState({ canGoBack: true }), actions);
+    expect(template.map((item) => [item.label, item.enabled ?? true])).toEqual([
+      ["Back", true],
+      ["Forward", false],
+      ["Reload", true],
     ]);
-
-    template[0]?.click?.({} as never, {} as never, {} as never);
-    template[1]?.click?.({} as never, {} as never, {} as never);
-    expect(actions.openLink).toHaveBeenCalledWith("https://example.com");
-    expect(actions.copyLink).toHaveBeenCalledWith("https://example.com");
-  });
-});
-
-describe("shouldShowNativeContextMenu", () => {
-  it("lets page-first app surfaces handle ordinary empty right-clicks", () => {
-    expect(shouldShowNativeContextMenu(baseState(), "page-first")).toBe(false);
+    click(template, "Reload");
+    expect(actions.reload).toHaveBeenCalled();
   });
 
-  it("keeps native menus for editable text in page-first windows", () => {
-    expect(shouldShowNativeContextMenu(baseState({ isEditable: true }), "page-first")).toBe(true);
+  it("shows nothing on empty areas when navigation is disabled", () => {
+    expect(buildContextMenuTemplate(baseState({ showNavigation: false }), mockActions())).toEqual([]);
   });
 
-  it("keeps native menus for selected text in page-first windows", () => {
-    expect(shouldShowNativeContextMenu(baseState({ selectionText: "selected" }), "page-first")).toBe(true);
-  });
-
-  it("uses Shift+Right Click as a native menu override", () => {
-    expect(shouldShowNativeContextMenu(baseState({ shiftPressed: true }), "page-first")).toBe(true);
-  });
-
-  it("always uses native menus in native-first windows", () => {
-    expect(shouldShowNativeContextMenu(baseState(), "native-first")).toBe(true);
+  it("adds Inspect last in development", () => {
+    const template = buildContextMenuTemplate(baseState({ linkURL: "https://example.com", showInspect: true }), mockActions());
+    expect(labels(template).slice(-2)).toEqual(["separator", "Inspect"]);
   });
 });

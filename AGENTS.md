@@ -15,7 +15,8 @@ Main-process code lives in `src/main/`, preload scripts in `src/preload/`, and s
 - `src/main/tray.ts` — `TrayController` builds and rebuilds the tray menu.
 - `src/main/manage-accounts-window.ts` — Account management window and its validated `manage-accounts:*` IPC handlers.
 - `src/main/store.ts` — JSON store (`settings.json`) for accounts and window bounds under Electron `userData`. Instantiate only after `app.ready`, since it calls `app.getPath("userData")`.
-- `src/main/context-menu.ts`, `retry.ts`, `logger.ts`, `account-utils.ts` — Context menu, offline retry, URL-redacting logger, and account ID helpers.
+- `src/main/context-menu.ts` — Chrome-like right-click menu (Electron has none built in). Shown only when the page does not cancel `contextmenu`, so Google's own menus take precedence.
+- `src/main/retry.ts`, `logger.ts`, `account-utils.ts` — Offline retry, URL-redacting logger, and account ID helpers.
 - `src/preload/webview.ts` — Preload for Google pages. Keeps Chromium's native `Notification` implementation and only adds window activation on click (synchronous `notification-click:<target-id>` IPC) plus offline retry (`window-action:<target-id>`). Reads its target from the `--target-id=` additional argument.
 - `src/preload/manage-accounts.ts` — Narrow bridge for the account management window.
 

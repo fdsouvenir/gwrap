@@ -82,7 +82,7 @@ export class AppInstance {
 
     this.window = new BrowserWindow(options);
     this.window.setMenuBarVisibility(false);
-    installContextMenu(this.window, "page-first");
+    installContextMenu(this.window);
     this.configureWindowEvents();
     this.configureNavigation();
     this.configureActions();
@@ -247,7 +247,7 @@ export class AppInstance {
     contents.on("did-create-window", (popup) => {
       this.popups.add(popup);
       popup.on("closed", () => this.popups.delete(popup));
-      installContextMenu(popup, "page-first");
+      installContextMenu(popup);
       this.configureNavigation(popup);
     });
     const guard = (event: Electron.Event, url: string) => {

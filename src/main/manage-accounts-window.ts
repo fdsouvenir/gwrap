@@ -80,7 +80,7 @@ export class ManageAccountsWindow {
     this.window.webContents.on("will-navigate", (event) => event.preventDefault());
     this.window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     this.window.setMenuBarVisibility(false);
-    installContextMenu(this.window);
+    installContextMenu(this.window, { navigation: false });
     void this.window.loadFile(path.join(app.getAppPath(), "assets", "manage-accounts.html"));
     this.window.on("closed", () => {
       this.window = null;
