@@ -1,6 +1,6 @@
 {
   "name": "gwrap",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Desktop wrappers for Google web apps on Linux",
   "author": "Frederic Souvenir <fred@fdsconsulting.com>",
   "main": "build/main/bootstrap.js",
@@ -24,7 +24,9 @@
       "category": "Network",
       "icon": "icons/google-g.png",
       "syncDesktopName": true,
-      "executableArgs": ["--ozone-platform=x11"]
+      "executableArgs": [
+        "--ozone-platform=x11"
+      ]
     },
     "files": [
       "build/**",
